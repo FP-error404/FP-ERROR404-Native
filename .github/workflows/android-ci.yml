@@ -1,0 +1,125 @@
+name: FP-ERROR404 Android CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Validate, test, and build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Require committed Gradle Wrapper
+        run: |
+          if [ ! -x ./gradlew ]; then
+            echo "::error::Gradle Wrapper is missing. Run the 'Bootstrap Gradle Wrapper and Room schema' workflow and commit its output."
+            exit 1
+          fi
+          echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
+
+      - name: Verify Gradle and Java
+        run: |
+          java -version
+          $GRADLE_CMD --version
+
+      - name: Run unit tests, Android lint, and build debug APK
+        run: |
+          $GRADLE_CMD \
+            :domain:test \
+            :data:testDebugUnitTest \
+            :app:testDebugUnitTest \
+            :data:lintDebug \
+            :app:lintDebug \
+            :app:assembleDebug \
+            --no-daemon \
+            --stacktrace
+
+      - name: Validate release variant
+        run: |
+          $GRADLE_CMD :app:assembleRelease --no-daemon --stacktrace
+
+      # The current schema snapshot is mandatory. If Room generates a new untracked or changed
+      # JSON file, the schema and the corresponding migration must be reviewed and committed.
+      - name: Check Room schema snapshots
+        run: |
+          schema_count="$(find data/schemas -type f -name '*.json' | wc -l | tr -d ' ')"
+          if [ "$schema_count" -lt 1 ]; then
+            echo "::error::No Room schema JSON is committed. Run the 'Bootstrap Gradle Wrapper and Room schema' workflow."
+            exit 1
+          fi
+          if [ -n "$(git ls-files --others --exclude-standard -- data/schemas)" ]; then
+            echo "::error::Generated Room schema JSON is not committed. Review and commit the new schema plus migration."
+            find data/schemas -type f -name '*.json' -print
+            exit 1
+          fi
+          if [ -n "$(git status --porcelain -- data/schemas)" ]; then
+            echo "::error::Room schema differs from the committed snapshot. Review and commit the schema plus migration."
+            git diff -- data/schemas | head -100
+            exit 1
+          fi
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FP-ERROR404-M13-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Room schema snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FP-ERROR404-room-schema
+          path: data/schemas/**/*.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FP-ERROR404-reports
+          path: |
+            **/build/reports/tests/**
+            **/build/reports/lint-results*
+          if-no-files-found: ignore
+          retention-days: 7

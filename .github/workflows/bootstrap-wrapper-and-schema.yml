@@ -1,0 +1,64 @@
+name: Bootstrap Gradle Wrapper and Room schema
+
+# One-off, manual. Generates the Gradle Wrapper and the current Room schema snapshot
+# and commits them to the branch this workflow is run on. Run it again after a Room
+# version bump to commit the new schema JSON.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Generate Gradle Wrapper
+        run: |
+          gradle wrapper --gradle-version 8.13 --distribution-type bin --no-daemon
+
+      - name: Export Room schema
+        run: |
+          ./gradlew :data:kspDebugKotlin --no-daemon --stacktrace
+          schema_count="$(find data/schemas -type f -name '*.json' | wc -l | tr -d ' ')"
+          if [ "$schema_count" -lt 1 ]; then
+            echo "Room KSP did not generate a schema JSON file."
+            exit 1
+          fi
+          find data/schemas -type f -name '*.json' -print
+
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradlew gradlew.bat gradle/wrapper data/schemas
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+          else
+            git commit -m "chore: add Gradle Wrapper and Room schema snapshot"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
