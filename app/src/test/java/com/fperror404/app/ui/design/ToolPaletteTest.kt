@@ -20,6 +20,7 @@ class ToolPaletteTest {
         AppDestination.ApkIntelligence,
         AppDestination.TrafficShield,
         AppDestination.VulnerabilityReport,
+        AppDestination.DeviceAudit,
     )
 
     private val primaryTabs = listOf(
