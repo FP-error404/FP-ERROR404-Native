@@ -98,6 +98,7 @@ private data class ModuleItem(
 fun DashboardHubScreen(
     onOpenIpIntelligence: () -> Unit,
     onOpenGeoLab: () -> Unit,
+    onOpenDeviceAudit: () -> Unit,
     onOpenPortScanner: () -> Unit,
     onOpenWaSpamShield: () -> Unit,
     onOpenHashChecker: () -> Unit,
@@ -217,7 +218,7 @@ fun DashboardHubScreen(
             ),
         )
     }
-    val utilityModules = remember(onOpenGeoLab, onOpenM13Prank) {
+    val utilityModules = remember(onOpenGeoLab, onOpenDeviceAudit, onOpenM13Prank) {
         listOf(
             ModuleItem(
                 id = "geo-lab",
@@ -227,6 +228,15 @@ fun DashboardHubScreen(
                 glyph = ModuleGlyph.Geo,
                 accent = Cyan,
                 onClick = onOpenGeoLab,
+            ),
+            ModuleItem(
+                id = "device-audit",
+                title = "Device Audit",
+                code = "M19 · AVAILABLE",
+                description = "Real device posture checks with evidence: screen lock, patch, debugging, accessibility, VPN.",
+                glyph = ModuleGlyph.Geo,
+                accent = Cyan,
+                onClick = onOpenDeviceAudit,
             ),
             ModuleItem(
                 id = "remote-prank-controller",
@@ -902,6 +912,7 @@ private fun moduleStatus(id: String): Pair<String, Color> {
             context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) "READY" to Online else "NEEDS ACCESS" to waiting
+        "device-audit" -> "ON DEMAND" to Online
         // Belum ada pemeriksaan untuk modul ini, jadi jangan diklaim siap.
         else -> "UNCHECKED" to Color(0xFFB0A8C0)
     }

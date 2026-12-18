@@ -103,6 +103,14 @@ object ToolPalettes {
         symbol = AppDestination.VulnerabilityReport.symbol,
         accent = Color(0xFFF5C451), // gold
     )
+    private val deviceAudit = ToolPalette(
+        route = AppDestination.DeviceAudit.route,
+        code = "M19",
+        title = "Device Audit",
+        tagline = "DEVICE POSTURE",
+        symbol = AppDestination.DeviceAudit.symbol,
+        accent = Color(0xFFFF9F5A), // orange
+    )
 
     /** Every route that is rendered as a mini-app (full-screen, own toolbar, no bottom nav). */
     val all: List<ToolPalette> = listOf(
@@ -116,6 +124,7 @@ object ToolPalettes {
         apkIntelligence,
         trafficShield,
         vulnerabilityReport,
+        deviceAudit,
     )
 
     private val byRoute: Map<String, ToolPalette> = all.associateBy { it.route }

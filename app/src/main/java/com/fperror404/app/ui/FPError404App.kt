@@ -56,6 +56,7 @@ import com.fperror404.app.ui.design.MotionTokens
 import com.fperror404.app.ui.design.ToolPalettes
 import com.fperror404.app.ui.dashboard.DashboardHubScreen
 import com.fperror404.app.ui.dashboard.HomeDashboardScreen
+import com.fperror404.app.ui.deviceaudit.DeviceAuditRoute
 import com.fperror404.app.ui.geolab.GeoLabRoute
 import com.fperror404.app.ui.hashchecker.HashCheckerRoute
 import com.fperror404.app.ui.intelligence.IpIntelligenceRoute
@@ -93,6 +94,7 @@ fun FPError404App() {
         AppDestination.NetworkRecon.route,
         AppDestination.ApkIntelligence.route,
         AppDestination.TrafficShield.route,
+        AppDestination.DeviceAudit.route,
         AppDestination.VulnerabilityReport.route -> AppDestination.Tools.route
         else -> AppDestination.Home.route
     }
@@ -172,6 +174,7 @@ fun FPError404App() {
                     DashboardHubScreen(
                         onOpenIpIntelligence = { navController.navigate(AppDestination.Intelligence.route) { launchSingleTop = true } },
                         onOpenGeoLab = { navController.navigate(AppDestination.GeoLab.route) { launchSingleTop = true } },
+                        onOpenDeviceAudit = { navController.navigate(AppDestination.DeviceAudit.route) { launchSingleTop = true } },
                         onOpenPortScanner = { navController.navigate(AppDestination.PortScanner.route) { launchSingleTop = true } },
                         onOpenWaSpamShield = { navController.navigate(AppDestination.WaSpamShield.route) { launchSingleTop = true } },
                         onOpenHashChecker = { navController.navigate(AppDestination.HashChecker.route) { launchSingleTop = true } },
@@ -192,6 +195,9 @@ fun FPError404App() {
                 }
                 composable(AppDestination.GeoLab.route) {
                     ToolHost(AppDestination.GeoLab.route, goBack) { GeoLabRoute() }
+                }
+                composable(AppDestination.DeviceAudit.route) {
+                    ToolHost(AppDestination.DeviceAudit.route, goBack) { DeviceAuditRoute() }
                 }
                 composable(AppDestination.PortScanner.route) {
                     ToolHost(AppDestination.PortScanner.route, goBack) { PortScannerRoute() }

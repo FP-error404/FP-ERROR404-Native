@@ -23,6 +23,7 @@ sealed class AppDestination(
     data object ApkIntelligence : AppDestination("apk_intelligence", "APK Intelligence", "⬡")
     data object TrafficShield : AppDestination("traffic_shield", "Traffic Shield", "≈")
     data object VulnerabilityReport : AppDestination("vulnerability_report", "Vulnerability Report", "▦")
+    data object DeviceAudit : AppDestination("device_audit", "Device Audit", "◉")
 }
 
 val appDestinations = listOf(
