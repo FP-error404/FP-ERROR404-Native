@@ -66,12 +66,6 @@ class AppContainer(context: Context) {
     val databaseHealthy: kotlinx.coroutines.flow.StateFlow<Boolean?> = _databaseHealthy
 
     suspend fun checkDatabase() {
-        _databaseHealthy.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            try {
-                database.query("PRAGMA quick_check", null).use { it.moveToFirst() && it.getString(0) == "ok" }
-            } catch (e: Exception) {
-                false
-            }
-        }
+        _databaseHealthy.value = intelligenceRepository.isDatabaseHealthy()
     }
 }

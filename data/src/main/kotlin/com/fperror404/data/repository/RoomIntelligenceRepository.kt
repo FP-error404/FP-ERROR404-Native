@@ -19,8 +19,11 @@ import com.fperror404.domain.model.ScanResultBundle
 import com.fperror404.domain.model.ScanRun
 import com.fperror404.domain.repository.IntelligenceRepository
 import java.time.Clock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 class DuplicateNormalizedAssetException(
     val existingAssetId: String,
@@ -39,6 +42,17 @@ class RoomIntelligenceRepository(
     private val database: FPError404Database,
     private val clock: Clock = Clock.systemUTC(),
 ) : IntelligenceRepository {
+
+    /** Membuka database dan menjalankan PRAGMA quick_check; true hanya bila hasilnya "ok". */
+    suspend fun isDatabaseHealthy(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            database.query("PRAGMA quick_check", null).use { it.moveToFirst() && it.getString(0) == "ok" }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+    }
     private val assetDao = database.assetDao()
     private val scanRunDao = database.scanRunDao()
     private val providerResultDao = database.providerResultDao()
