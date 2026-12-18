@@ -1,5 +1,6 @@
 package com.fperror404.data.remote
 
+import com.google.gson.annotations.SerializedName
 import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Path
@@ -13,18 +14,18 @@ internal interface IpWhoApiService {
 }
 
 internal data class IpWhoResponse(
-    val success: Boolean? = null,
-    val message: String? = null,
-    val country: String? = null,
-    val city: String? = null,
-    val connection: IpWhoConnection? = null,
-    val timezone: IpWhoTimezone? = null,
+    @SerializedName("success") val success: Boolean? = null,
+    @SerializedName("message") val message: String? = null,
+    @SerializedName("country") val country: String? = null,
+    @SerializedName("city") val city: String? = null,
+    @SerializedName("connection") val connection: IpWhoConnection? = null,
+    @SerializedName("timezone") val timezone: IpWhoTimezone? = null,
 )
 
 internal data class IpWhoConnection(
-    val isp: String? = null,
+    @SerializedName("isp") val isp: String? = null,
 )
 
 internal data class IpWhoTimezone(
-    val id: String? = null,
+    @SerializedName("id") val id: String? = null,
 )

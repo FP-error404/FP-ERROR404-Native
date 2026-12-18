@@ -29,7 +29,18 @@ android {
             isShrinkResources = true
             // QA-only signing so the CI release APK can be installed on a physical test device.
             // Replace with a protected upload keystore before publishing to a store.
-            signingConfig = signingConfigs.getByName("debug")
+            // Pakai upload key dari env/CI secrets bila ada; tanpa itu jatuh ke debug (QA saja).
+            val storePath = System.getenv("RELEASE_STORE_FILE")
+            signingConfig = if (storePath.isNullOrBlank()) {
+                signingConfigs.getByName("debug")
+            } else {
+                signingConfigs.create("upload") {
+                    storeFile = file(storePath)
+                    storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                    keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                    keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+                }
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

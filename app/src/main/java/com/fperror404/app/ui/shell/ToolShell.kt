@@ -62,6 +62,14 @@ fun ToolShell(
                 .background(MaterialTheme.colorScheme.background),
         ) {
             ToolTopBar(palette = palette, onBack = onBack)
+            scopeNote(palette.code)?.let { note ->
+                Text(
+                    text = note,
+                    color = palette.accent,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -83,6 +91,18 @@ fun ToolShell(
             }
         }
     }
+}
+
+/** Batas cakupan tiap tool, supaya hasilnya tidak dibaca berlebihan. */
+private fun scopeNote(code: String): String? = when (code) {
+    "M04.2" -> "Lookup mengirim IP ke ipwho.is; lokasi hanya perkiraan."
+    "M08" -> "Hanya port terpilih; tanpa respons belum tentu tertutup."
+    "M10.1" -> "Menyaring notifikasi, tidak memblokir pesan di aplikasi asal."
+    "M12" -> "Audit pasif, bukan vulnerability scan penuh. Hostname publik dikirim ke DNS Cloudflare."
+    "M14" -> "Host yang tidak merespons probe tidak akan terlihat."
+    "M15" -> "Hanya aplikasi yang terlihat oleh Android, bukan semua paket."
+    "M17" -> "Eksperimental: hanya DNS IPv4, bukan proteksi semua trafik."
+    else -> null
 }
 
 @Composable

@@ -360,6 +360,7 @@ fun DashboardHubScreen(
 
 @Composable
 private fun DashboardHeader() {
+    val reduceMotion = com.fperror404.app.ui.design.rememberReduceMotion()
     val pulse = rememberInfiniteTransition(label = "sakura-dashboard-status")
     val statusScale by pulse.animateFloat(
         initialValue = 0.88f,
@@ -415,7 +416,7 @@ private fun DashboardHeader() {
                 Box(
                     modifier = Modifier
                         .size(7.dp)
-                        .scale(statusScale)
+                        .scale(if (reduceMotion) 1f else statusScale)
                         .clip(CircleShape)
                         .background(Online),
                 )
@@ -891,6 +892,7 @@ private fun moduleStatus(id: String): Pair<String, Color> {
             context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) "READY" to Online else "NEEDS ACCESS" to waiting
-        else -> "READY" to Online
+        // Belum ada pemeriksaan untuk modul ini, jadi jangan diklaim siap.
+        else -> "UNCHECKED" to Color(0xFFB0A8C0)
     }
 }

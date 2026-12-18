@@ -499,7 +499,6 @@ private fun RemoteClientCard(
             PrankSwitchRow("Flashlight", "Nyalakan / matikan senter HP B", flashlightOn, connected && !busy, onFlashlight)
             PrankSwitchRow("Disco", "Flashlight HP B berkedip 500 ms ON / 500 ms OFF", discoOn, connected && !busy, onDisco)
             PrankSwitchRow("Ghost Sound", "Audio loop · volume maksimal 0.5", soundOn, connected && !busy, onSound)
-            PrankSwitchRow("Strobe Screen", "Warna berubah setiap 600 ms · perlu konfirmasi dan hindari bila sensitif cahaya", strobeOn, connected && !busy, onStrobe)
             PrankSwitchRow("Fake Lock", "Layar in-app SYSTEM LOCKED · bisa ditutup", fakeLockOn, connected && !busy, onFakeLock)
 
             Button(

@@ -35,8 +35,10 @@ fun SakuraParticleEffect(
         }
     }
 
-    LaunchedEffect(particles, isPaused) {
-        if (isPaused) return@LaunchedEffect
+    val reduceMotion = com.fperror404.app.ui.design.rememberReduceMotion()
+
+    LaunchedEffect(particles, isPaused, reduceMotion) {
+        if (isPaused || reduceMotion) return@LaunchedEffect
 
         var lastUpdateNanos = 0L
         while (true) {

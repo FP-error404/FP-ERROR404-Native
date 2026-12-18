@@ -177,10 +177,6 @@ class PrankServerService : Service() {
                     respond(Response.Status.CONFLICT, "Letakkan ghost_prank.mp3 di app/src/main/res/raw/")
                 }
             }
-            "/strobe" -> command(session) { enabled ->
-                updateFlags { it.copy(strobe = enabled) }
-                ok("strobe")
-            }
             "/fakelock" -> command(session) { enabled ->
                 updateFlags { it.copy(fakeLock = enabled) }
                 ok("fakelock")
