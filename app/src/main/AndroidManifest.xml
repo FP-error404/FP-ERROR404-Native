@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <queries>
         <package android:name="com.whatsapp" />
@@ -76,11 +77,16 @@
             requested from the user beyond that — the system shows its own VPN consent dialog
             at runtime via VpnService.prepare().
         -->
+        <!--
+            Lint minta izin alarm eksak untuk systemExempted. Itu syarat jalur non-VPN; aplikasi
+            VPN termasuk kategori yang diizinkan Android, jadi sengaja tidak meminta izin alarm.
+        -->
         <service
             android:name=".traffic.TrafficShieldVpnService"
             android:exported="false"
             android:foregroundServiceType="systemExempted"
-            android:permission="android.permission.BIND_VPN_SERVICE">
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            tools:ignore="ForegroundServicePermission">
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>
