@@ -2,6 +2,7 @@ package com.fperror404.app
 
 import android.app.Application
 import android.content.Context
+import kotlinx.coroutines.launch
 import com.fperror404.app.security.OtpFloodGuard
 import com.fperror404.app.security.SpamDetectionEngine
 import com.fperror404.app.security.SpamShieldEventProcessor
@@ -21,6 +22,10 @@ class FPError404Application : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(applicationContext)
+        // Cek kesehatan database sekali saat start; Dashboard membaca hasilnya.
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
+        ).launch { container.checkDatabase() }
     }
 }
 
@@ -53,5 +58,20 @@ class AppContainer(context: Context) {
 
     val ipGeolocationLookup by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         RetrofitIpGeolocationLookup.create()
+    }
+
+    private val _databaseHealthy = kotlinx.coroutines.flow.MutableStateFlow<Boolean?>(null)
+
+    /** null = belum dicek, true = database terbuka dan PRAGMA quick_check "ok", false = gagal. */
+    val databaseHealthy: kotlinx.coroutines.flow.StateFlow<Boolean?> = _databaseHealthy
+
+    suspend fun checkDatabase() {
+        _databaseHealthy.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                database.query("PRAGMA quick_check", null).use { it.moveToFirst() && it.getString(0) == "ok" }
+            } catch (e: Exception) {
+                false
+            }
+        }
     }
 }

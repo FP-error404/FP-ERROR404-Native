@@ -881,7 +881,17 @@ private fun moduleStatus(id: String): Pair<String, Color> {
     val context = LocalContext.current
     val vpnRunning = TrafficShieldRuntimeState.isRunning.collectAsState().value
     val waiting = Color(0xFFFFC857)
+    val container = (context.applicationContext as com.fperror404.app.FPError404Application).container
+    val dbHealthy = container.databaseHealthy.collectAsState().value
     return when (id) {
+        // READY hanya bila database benar-benar terbuka dan lolos quick_check.
+        "ip-intelligence", "port-scanner", "website-audit", "vulnerability-report",
+        "network-recon", "apk-intelligence",
+        -> when (dbHealthy) {
+            true -> "READY" to Online
+            false -> "DB ERROR" to Color(0xFFFF5C7A)
+            null -> "CHECKING" to Color(0xFFB0A8C0)
+        }
         "traffic-shield" -> if (vpnRunning) "RUNNING" to Online else "STOPPED" to waiting
         "wa-spam-shield" -> {
             val listeners = android.provider.Settings.Secure
