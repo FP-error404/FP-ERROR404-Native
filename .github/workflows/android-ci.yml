@@ -1,0 +1,192 @@
+name: FP-ERROR404 Android CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Validate, test, and build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Gradle Wrapper validation and caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Require committed and verified Gradle Wrapper
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          required_files=(
+            gradlew
+            gradlew.bat
+            gradle/wrapper/gradle-wrapper.jar
+            gradle/wrapper/gradle-wrapper.properties
+          )
+          for file in "${required_files[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Gradle Wrapper file is missing or empty: $file"
+              echo "Run 'Bootstrap Gradle Wrapper and Room schema' from Actions on this branch (see README: First-time setup), then re-run this workflow."
+              exit 1
+            fi
+            if ! git ls-files --error-unmatch "$file" >/dev/null 2>&1; then
+              echo "::error::Gradle Wrapper file is not committed: $file"
+              exit 1
+            fi
+          done
+          if [[ ! -x ./gradlew ]]; then
+            echo "::error::gradlew lacks executable permission in Git. Run chmod +x gradlew and commit it."
+            exit 1
+          fi
+          echo "Build source: branch=${GITHUB_REF_NAME:-unknown} commit=$(git rev-parse --short HEAD)"
+          echo "Wrapper properties: $(pwd)/gradle/wrapper/gradle-wrapper.properties"
+
+          expected='81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f'
+          actual="$(sha256sum gradle/wrapper/gradle-wrapper.jar | awk '{print $1}')"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Gradle 8.13 Wrapper JAR checksum mismatch. Expected $expected, got $actual"
+            exit 1
+          fi
+
+          expected_distribution='20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78'
+          mapfile -t configured_distributions < <(
+            awk -F= '
+              {
+                key=$1
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", key)
+                if (key == "distributionSha256Sum") {
+                  value=$2
+                  gsub(/[[:space:]\r]/, "", value)
+                  print value
+                }
+              }
+            ' gradle/wrapper/gradle-wrapper.properties
+          )
+          if (( ${#configured_distributions[@]} != 1 )); then
+            echo "::error::Expected exactly one distributionSha256Sum entry; found ${#configured_distributions[@]}."
+            sed -n '1,20p' gradle/wrapper/gradle-wrapper.properties
+            exit 1
+          fi
+          configured_distribution="${configured_distributions[0]}"
+          if [[ "$configured_distribution" != "$expected_distribution" ]]; then
+            echo "::error::Gradle distribution checksum mismatch. Expected $expected_distribution, got '${configured_distribution:-<empty>}'."
+            echo '--- gradle-wrapper.properties (first 20 lines) ---'
+            sed -n '1,20p' gradle/wrapper/gradle-wrapper.properties
+            exit 1
+          fi
+          jar tf gradle/wrapper/gradle-wrapper.jar >/dev/null
+
+      - name: Verify Gradle and Java
+        run: |
+          java -version
+          ./gradlew --version
+
+      - name: Run unit tests, Android lint, and build debug APK
+        run: |
+          ./gradlew \
+            :domain:test \
+            :data:testDebugUnitTest \
+            :app:testDebugUnitTest \
+            :data:lintDebug \
+            :app:lintDebug \
+            :app:assembleDebug \
+            --no-daemon \
+            --stacktrace
+
+      - name: Build minified Release APK (R8 + resource shrinking)
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Check committed Room schema snapshots
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ ! -d data/schemas ]]; then
+            echo '::error::data/schemas is missing. Run the bootstrap workflow (see README: First-time setup).'
+            exit 1
+          fi
+          mapfile -t schemas < <(find data/schemas -type f -name '*.json' -print | sort)
+          if (( ${#schemas[@]} == 0 )); then
+            echo '::error::No Room schema JSON is present. Run the bootstrap workflow (see README: First-time setup) and commit the result.'
+            exit 1
+          fi
+          for schema in "${schemas[@]}"; do
+            if ! git ls-files --error-unmatch "$schema" >/dev/null 2>&1; then
+              echo "::error::Room schema is not committed: $schema"
+              exit 1
+            fi
+          done
+          if [[ -n "$(git status --porcelain -- data/schemas)" ]]; then
+            echo '::error::Room schema changed or new schema was generated. Review and commit it with the migration.'
+            git status --short -- data/schemas
+            git diff -- data/schemas | head -100
+            exit 1
+          fi
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FP-ERROR404-M14+-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload minified release APK for device performance testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: FP-ERROR404-release-minified-qa
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Room schema snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FP-ERROR404-room-schema
+          path: data/schemas/**/*.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FP-ERROR404-reports
+          path: |
+            **/build/reports/tests/**
+            **/build/reports/lint-results*
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,173 @@
+name: Bootstrap Gradle Wrapper and Room schema
+
+# Run manually on the branch that should receive the generated files.
+# The job commits/pushes the wrapper and Room KSP schema, and also uploads a
+# wrapper ZIP artifact so the files can be retrieved if branch protection
+# rejects the automatic push.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bootstrap:
+    name: Generate, verify, and commit build infrastructure
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout selected branch with write-capable token
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Set up trusted Gradle 8.13 generator
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Generate and verify all Gradle Wrapper files
+        run: |
+          chmod +x scripts/bootstrap-gradle-wrapper.sh
+          ./scripts/bootstrap-gradle-wrapper.sh
+          ./gradlew --version
+
+      - name: Export Room schema with the generated Wrapper
+        run: |
+          ./gradlew :data:kspDebugKotlin --no-daemon --stacktrace
+          schema_count="$(find data/schemas -type f -name '*.json' | wc -l | tr -d ' ')"
+          if [ "$schema_count" -lt 1 ]; then
+            echo "::error::Room KSP generated no schema JSON files."
+            exit 1
+          fi
+          find data/schemas -type f -name '*.json' -print
+
+      - name: Verify expected files before staging
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          required_files=(
+            gradlew
+            gradlew.bat
+            gradle/wrapper/gradle-wrapper.jar
+            gradle/wrapper/gradle-wrapper.properties
+          )
+          for file in "${required_files[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Required generated file is missing or empty: $file"
+              exit 1
+            fi
+          done
+          if [[ ! -x ./gradlew ]]; then
+            echo "::error::gradlew is not executable."
+            exit 1
+          fi
+          expected='81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f'
+          actual="$(sha256sum gradle/wrapper/gradle-wrapper.jar | awk '{print $1}')"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Gradle Wrapper JAR checksum mismatch. Expected $expected, got $actual"
+            exit 1
+          fi
+          jar tf gradle/wrapper/gradle-wrapper.jar >/dev/null
+
+      - name: Create downloadable Wrapper ZIP
+        run: |
+          rm -f gradle-wrapper-generated.zip
+          zip -q -r gradle-wrapper-generated.zip \
+            gradlew \
+            gradlew.bat \
+            gradle/wrapper/gradle-wrapper.jar \
+            gradle/wrapper/gradle-wrapper.properties
+          test -s gradle-wrapper-generated.zip
+
+      - name: Stage, verify, commit, and push generated files
+        shell: bash
+        env:
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -Eeuo pipefail
+          if [[ "${GITHUB_REF_TYPE:-branch}" != 'branch' ]]; then
+            echo "::error::Run this workflow on a branch, not a tag."
+            exit 1
+          fi
+          if [[ -z "$TARGET_BRANCH" ]]; then
+            echo "::error::Could not determine target branch."
+            exit 1
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          # -f bypasses any runner/global ignore rule. The required-file checks
+          # above prevent accidentally committing missing or empty outputs.
+          git add -f -- \
+            gradlew \
+            gradlew.bat \
+            gradle/wrapper/gradle-wrapper.jar \
+            gradle/wrapper/gradle-wrapper.properties \
+            data/schemas
+
+          for file in \
+            gradlew \
+            gradlew.bat \
+            gradle/wrapper/gradle-wrapper.jar \
+            gradle/wrapper/gradle-wrapper.properties; do
+            if ! git ls-files --error-unmatch "$file" >/dev/null 2>&1; then
+              echo "::error::Generated file is not present in the Git index: $file"
+              exit 1
+            fi
+          done
+
+          # Gradle generates gradlew.bat with CRLF line endings.
+          # Tell Git that CR at end-of-line is intentional, not trailing whitespace.
+          git -c core.whitespace=cr-at-eol diff --cached --check
+          staged_files="$(git diff --cached --name-only)"
+          if [[ -z "$staged_files" ]]; then
+            echo 'All generated Wrapper and schema files are already committed.'
+          else
+            echo 'Files staged for commit:'
+            printf '%s\n' "$staged_files"
+            git commit -m 'chore: commit Gradle Wrapper and Room schema'
+            git push origin "HEAD:refs/heads/${TARGET_BRANCH}"
+          fi
+
+          echo "Final commit: $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Target branch: ${TARGET_BRANCH}" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Wrapper files are present and tracked in Git.' >> "$GITHUB_STEP_SUMMARY"
+          # Pushes made with GITHUB_TOKEN do not trigger other workflows.
+          echo 'NEXT: open Actions > "FP-ERROR404 Android CI" > Run workflow on this branch.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload generated Wrapper ZIP artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FP-ERROR404-Gradle-Wrapper-8.13
+          path: gradle-wrapper-generated.zip
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload generated Room schema artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FP-ERROR404-Room-schema
+          path: data/schemas/**/*.json
+          if-no-files-found: warn
+          retention-days: 14

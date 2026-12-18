@@ -1,0 +1,6 @@
+M13 audio asset instructions:
+Place your own licensed/created audio file at:
+app/src/main/res/raw/ghost_prank.mp3
+
+The runtime looks up the resource by the name "ghost_prank". Supported formats
+include MP3, WAV, and OGG. This text file is only a build-safe placeholder.
