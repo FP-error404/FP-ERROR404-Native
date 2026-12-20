@@ -36,7 +36,7 @@ jobs:
           cache: gradle
 
       - name: Set up Gradle Wrapper validation and caching
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
